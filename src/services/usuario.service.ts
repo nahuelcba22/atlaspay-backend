@@ -3,24 +3,28 @@ import jwt from 'jsonwebtoken';
 import { Usuario } from '../models/Usuario';
 import { crearCuentaParaUsuario } from './cuenta.service';
 import { env } from '../config/env';
+import { sequelize } from '../db';
 
 // Registra un usuario con email y contraseña.
+// User and account are created atomically: either both exist or neither does.
 export const registrarNuevoUsuario = async (
   nombre: string,
   email: string,
   password: string,
 ) => {
+  // Hash outside the transaction so the connection is not held during bcrypt.
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  const nuevoUsuario = await Usuario.create({
-    nombre,
-    email,
-    password_hash: hashedPassword,
+  return sequelize.transaction(async (t) => {
+    const nuevoUsuario = await Usuario.create(
+      { nombre, email, password_hash: hashedPassword },
+      { transaction: t },
+    );
+
+    const nuevaCuenta = await crearCuentaParaUsuario(nuevoUsuario.id, nombre, t);
+
+    return { nuevoUsuario, nuevaCuenta };
   });
-
-  const nuevaCuenta = await crearCuentaParaUsuario(nuevoUsuario.id, nombre);
-
-  return { nuevoUsuario, nuevaCuenta };
 };
 
 // Autentica un usuario con email y contraseña.

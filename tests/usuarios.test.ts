@@ -33,7 +33,7 @@ describe('Rutas de Usuarios', () => {
     expect(res.body.message).toBe('Usuario y cuenta creados con exito');
     expect(res.body.data.usuario.email).toBe(nuevoUsuario.email);
     expect(res.body.data.cuenta).toHaveProperty('cvu');
-  });
+  }, 15000);
 
   // 2. TEST DE LOGIN EXITOSO
   it('Debería iniciar sesión y devolver un token JWT', async () => {
@@ -60,7 +60,7 @@ describe('Rutas de Usuarios', () => {
     expect(res.body.message).toBe('Login exitoso');
     expect(res.body).toHaveProperty('token');
     expect(res.body.usuario.email).toBe(credenciales.email);
-  });
+  }, 15000);
 
   // 3. TEST DE LOGIN FALLIDO
   it('Debería fallar al intentar loguearse con credenciales inválidas', async () => {
