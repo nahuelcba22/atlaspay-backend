@@ -1,3 +1,4 @@
+import { UniqueConstraintError } from 'sequelize';
 import {
   registrarNuevoUsuario,
   autenticarUsuario,
@@ -34,12 +35,18 @@ export const crearUsuario = async (req: any, res: any) => {
       },
     });
   } catch (error: any) {
-    if (error.message === 'El correo ya está registrado' || error.name === 'SequelizeUniqueConstraintError') {
-      return res.status(400).json({ error: 'El correo electrónico ya se encuentra registrado.' });
+    // Only an email collision means "already registered". A CVU/alias
+    // collision that survived the retries is a server problem.
+    if (error instanceof UniqueConstraintError && 'email' in error.fields) {
+      return res
+        .status(400)
+        .json({ error: 'El correo electrónico ya se encuentra registrado.' });
     }
 
     console.error('Error al crear usuario:', error);
-    res.status(500).json({ error: 'Hubo un problema al crear el usuario y la cuenta' });
+    res
+      .status(500)
+      .json({ error: 'Hubo un problema al crear el usuario y la cuenta' });
   }
 };
 
@@ -51,7 +58,12 @@ export const login = async (req: any, res: any) => {
     res.status(200).json({
       message: 'Login exitoso',
       token,
-      usuario: { id: usuario.id, nombre: usuario.nombre, email: usuario.email, role: usuario.role }
+      usuario: {
+        id: usuario.id,
+        nombre: usuario.nombre,
+        email: usuario.email,
+        role: usuario.role,
+      },
     });
   } catch (error: any) {
     if (error.message === 'Credenciales invalidas') {
