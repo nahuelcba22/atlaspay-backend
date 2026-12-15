@@ -2,6 +2,8 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
+import { UniqueConstraintError } from 'sequelize';
+import { sequelize } from '../db';
 import { Usuario } from '../models/Usuario';
 import { crearCuentaParaUsuario } from './cuenta.service';
 import { env } from '../config/env';
@@ -54,13 +56,28 @@ export const autenticarUsuarioGoogle = async (accessToken: string) => {
   if (!usuario) {
     const passwordTemporal = await bcrypt.hash(randomUUID(), 10);
 
-    usuario = await Usuario.create({
-      nombre,
-      email,
-      password_hash: passwordTemporal,
-    });
+    try {
+      // User and account are created atomically.
+      usuario = await sequelize.transaction(async (t) => {
+        const nuevo = await Usuario.create(
+          { nombre, email, password_hash: passwordTemporal },
+          { transaction: t },
+        );
 
-    await crearCuentaParaUsuario(usuario.id, nombre);
+        await crearCuentaParaUsuario(nuevo.id, nombre, t);
+
+        return nuevo;
+      });
+    } catch (error) {
+      // Two first logins at once: the other request already created the user.
+      if (error instanceof UniqueConstraintError && 'email' in error.fields) {
+        usuario = await Usuario.findOne({ where: { email } });
+      }
+
+      if (!usuario) {
+        throw error;
+      }
+    }
   }
 
   const token = jwt.sign(
