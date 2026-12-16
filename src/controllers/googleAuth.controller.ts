@@ -1,4 +1,5 @@
 import { autenticarUsuarioGoogle } from '../services/googleAuth.service';
+import { AppError } from '../utils/appError';
 
 // Autentica al usuario utilizando el token recibido desde Google.
 export const loginGoogle = async (req: any, res: any) => {
@@ -22,6 +23,13 @@ export const loginGoogle = async (req: any, res: any) => {
       },
     });
   } catch (error: any) {
+    // Service errors that carry their own status (e.g. 409 for an email
+    // registered with a password).
+    if (error instanceof AppError && error.status < 500) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+
     if (error.message === 'Google no está configurado') {
       res.status(503).json({ error: error.message });
       return;
