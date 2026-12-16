@@ -51,13 +51,17 @@ beforeEach(() => {
 });
 
 describe('autenticarUsuarioGoogle', () => {
-  it('creates user and account in the same transaction for a new email', async () => {
+  it('creates a verified user and its account in the same transaction', async () => {
     stubGoogle();
 
     const { token, usuario } = await autenticarUsuarioGoogle('access');
 
     expect(Usuario.create).toHaveBeenCalledWith(
-      expect.objectContaining({ nombre: 'Ana', email: 'ana@gmail.com' }),
+      expect.objectContaining({
+        nombre: 'Ana',
+        email: 'ana@gmail.com',
+        email_verificado: true,
+      }),
       { transaction: { id: 'tx' } },
     );
     expect(crearCuentaParaUsuario).toHaveBeenCalledWith('u1', 'Ana', { id: 'tx' });
@@ -65,11 +69,12 @@ describe('autenticarUsuarioGoogle', () => {
     expect(token).toEqual(expect.any(String));
   });
 
-  it('does not create anything for an existing user', async () => {
+  it('signs in an existing user whose email is verified', async () => {
     stubGoogle();
     vi.mocked(Usuario.findOne).mockResolvedValue({
       id: 'u9',
       email: 'ana@gmail.com',
+      email_verificado: true,
     } as never);
 
     const { usuario } = await autenticarUsuarioGoogle('access');
@@ -79,11 +84,29 @@ describe('autenticarUsuarioGoogle', () => {
     expect(crearCuentaParaUsuario).not.toHaveBeenCalled();
   });
 
+  it('refuses to sign in to an account registered with a password (409)', async () => {
+    stubGoogle();
+    vi.mocked(Usuario.findOne).mockResolvedValue({
+      id: 'u9',
+      email: 'ana@gmail.com',
+      email_verificado: false,
+    } as never);
+
+    await expect(autenticarUsuarioGoogle('access')).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(Usuario.create).not.toHaveBeenCalled();
+  });
+
   it('recovers when a concurrent first login created the user', async () => {
     stubGoogle();
     vi.mocked(Usuario.findOne)
       .mockResolvedValueOnce(null as never)
-      .mockResolvedValueOnce({ id: 'u2', email: 'ana@gmail.com' } as never);
+      .mockResolvedValueOnce({
+        id: 'u2',
+        email: 'ana@gmail.com',
+        email_verificado: true,
+      } as never);
     vi.mocked(Usuario.create).mockRejectedValue(
       new UniqueConstraintError({ message: 'unique', fields: { email: 'x' } }),
     );
@@ -91,6 +114,23 @@ describe('autenticarUsuarioGoogle', () => {
     const { usuario } = await autenticarUsuarioGoogle('access');
 
     expect(usuario.id).toBe('u2');
+  });
+    it('refuses a user recovered from a race if its email is unverified', async () => {
+    stubGoogle();
+    vi.mocked(Usuario.findOne)
+      .mockResolvedValueOnce(null as never)
+      .mockResolvedValueOnce({
+        id: 'u2',
+        email: 'ana@gmail.com',
+        email_verificado: false,
+      } as never);
+    vi.mocked(Usuario.create).mockRejectedValue(
+      new UniqueConstraintError({ message: 'unique', fields: { email: 'x' } }),
+    );
+
+    await expect(autenticarUsuarioGoogle('access')).rejects.toMatchObject({
+      status: 409,
+    });
   });
 
   it('propagates a failure creating the account', async () => {
@@ -119,7 +159,7 @@ describe('autenticarUsuarioGoogle', () => {
     );
   });
 
-  it('rejects an unverified email', async () => {
+  it('rejects an unverified Google email', async () => {
     stubGoogle({ ...profile, email_verified: false });
 
     await expect(autenticarUsuarioGoogle('access')).rejects.toThrow(

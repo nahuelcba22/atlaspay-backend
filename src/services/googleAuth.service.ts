@@ -6,6 +6,7 @@ import { UniqueConstraintError } from 'sequelize';
 import { sequelize } from '../db';
 import { Usuario } from '../models/Usuario';
 import { crearCuentaParaUsuario } from './cuenta.service';
+import { AppError } from '../utils/appError';
 import { env } from '../config/env';
 
 const googleClient = new OAuth2Client();
@@ -52,6 +53,16 @@ export const autenticarUsuarioGoogle = async (accessToken: string) => {
 
   let usuario = await Usuario.findOne({ where: { email } });
 
+  // An account created with a password has an unverified email: anyone could
+  // have registered it. Signing a Google user into it would hand them an
+  // account whose password someone else chose.
+  if (usuario && !usuario.email_verificado) {
+    throw new AppError(
+      'Este email ya está registrado con contraseña. Ingresá con tu email y contraseña.',
+      409,
+    );
+  }
+
   // Crea automáticamente el usuario si todavía no existe.
   if (!usuario) {
     const passwordTemporal = await bcrypt.hash(randomUUID(), 10);
@@ -60,7 +71,12 @@ export const autenticarUsuarioGoogle = async (accessToken: string) => {
       // User and account are created atomically.
       usuario = await sequelize.transaction(async (t) => {
         const nuevo = await Usuario.create(
-          { nombre, email, password_hash: passwordTemporal },
+          {
+            nombre,
+            email,
+            password_hash: passwordTemporal,
+            email_verificado: true,
+          },
           { transaction: t },
         );
 
@@ -76,6 +92,14 @@ export const autenticarUsuarioGoogle = async (accessToken: string) => {
 
       if (!usuario) {
         throw error;
+      }
+
+      // The other request created it, but the same check applies.
+      if (!usuario.email_verificado) {
+        throw new AppError(
+          'Este email ya está registrado con contraseña. Ingresá con tu email y contraseña.',
+          409,
+        );
       }
     }
   }

@@ -26,6 +26,7 @@ export class Usuario extends Model implements UsuarioAttributes {
   public declare email: string;
   public declare password_hash: string;
   public declare role: string;
+  public declare email_verificado: boolean;
   public declare readonly fecha_registro: Date;
 }
 
@@ -54,6 +55,13 @@ Usuario.init(
       allowNull: false,
       defaultValue: 'user',
     },
+    // true when the email is known to belong to the user (Google verified it).
+    // Password signups start unverified so Google cannot link to them.
+    email_verificado: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
     fecha_registro: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,
@@ -62,6 +70,6 @@ Usuario.init(
   {
     sequelize,
     tableName: 'usuarios',
-    timestamps: false, 
+    timestamps: false,
   }
 );
