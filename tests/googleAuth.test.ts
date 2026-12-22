@@ -26,6 +26,7 @@ vi.mock('../src/services/cuenta.service', () => ({
 vi.mock('bcrypt', () => ({ default: { hash: vi.fn(async () => 'hashed') } }));
 
 import { UniqueConstraintError } from 'sequelize';
+import jwt from 'jsonwebtoken';
 import { Usuario } from '../src/models/Usuario';
 import { crearCuentaParaUsuario } from '../src/services/cuenta.service';
 import { autenticarUsuarioGoogle } from '../src/services/googleAuth.service';
@@ -75,11 +76,17 @@ describe('autenticarUsuarioGoogle', () => {
       id: 'u9',
       email: 'ana@gmail.com',
       email_verificado: true,
+      role: 'admin',
     } as never);
 
-    const { usuario } = await autenticarUsuarioGoogle('access');
+    const { token, usuario } = await autenticarUsuarioGoogle('access');
 
     expect(usuario.id).toBe('u9');
+    expect(jwt.verify(token, 'test-secret')).toMatchObject({
+      id: 'u9',
+      email: 'ana@gmail.com',
+      role: 'admin',
+    });
     expect(Usuario.create).not.toHaveBeenCalled();
     expect(crearCuentaParaUsuario).not.toHaveBeenCalled();
   });

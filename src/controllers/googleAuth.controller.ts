@@ -20,6 +20,7 @@ export const loginGoogle = async (req: any, res: any) => {
         id: usuario.id,
         nombre: usuario.nombre,
         email: usuario.email,
+        role: usuario.role,
       },
     });
   } catch (error: any) {

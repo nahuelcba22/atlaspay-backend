@@ -105,7 +105,7 @@ export const autenticarUsuarioGoogle = async (accessToken: string) => {
   }
 
   const token = jwt.sign(
-    { id: usuario.id, email: usuario.email },
+    { id: usuario.id, email: usuario.email, role: usuario.role },
     env.JWT_SECRET,
     { expiresIn: '24h' },
   );
