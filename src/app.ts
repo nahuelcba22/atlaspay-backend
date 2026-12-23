@@ -13,6 +13,7 @@ import adminRoutes from './routes/admin.routes';
 
 import profileRoutes from './routes/profile.routes';
 import historialRoutes from './routes/historial.routes';
+import healthRoutes from './routes/health.routes';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
 import { requestLogger } from './middlewares/requestLogger';
 
@@ -45,10 +46,7 @@ app.use('/api',
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-app.get('/api/health', (req: any, res: any) => {
-  res.status(200).json({ message: 'Servidor de Atlaspay funcionando correctamente' });
-});
-
+app.use('/api/health', healthRoutes);
 app.use('/api/bot', botRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/cuentas', cuentasRoutes);
