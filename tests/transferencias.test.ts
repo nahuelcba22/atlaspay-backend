@@ -6,7 +6,7 @@ import { Cuenta } from '../src/models/Cuenta';
 describe('Rutas de Transferencias', () => {
 
   it('Debería realizar una transferencia exitosa entre dos cuentas', async () => {
-    const userOrigen = { nombre: 'Origen', email: `origen_${Date.now()}@atlaspay.com`, password: '123' };
+    const userOrigen = { nombre: 'Origen', email: `origen_${Date.now()}@atlaspay.com`, password: 'Password123' };
     const reqOrigen = await request(app).post('/api/usuarios').send(userOrigen);
     const cvuOrigen = reqOrigen.body.data.cuenta.cvu;
 
@@ -15,7 +15,7 @@ describe('Rutas de Transferencias', () => {
     });
     const tokenOrigen = resLogin.body.token;
 
-    const userDestino = { nombre: 'Destino', email: `destino_${Date.now()}@atlaspay.com`, password: '123' };
+    const userDestino = { nombre: 'Destino', email: `destino_${Date.now()}@atlaspay.com`, password: 'Password123' };
     const reqDestino = await request(app).post('/api/usuarios').send(userDestino);
     const cvuDestino = reqDestino.body.data.cuenta.cvu;
 
@@ -48,7 +48,7 @@ describe('Rutas de Transferencias', () => {
 
  it('Debería rechazar la transferencia si el saldo es insuficiente', async () => {
     // 1. Creamos el usuario sin fondos y obtenemos su token
-    const userSinPlata = { nombre: 'Seco', email: `seco_${Date.now()}@atlaspay.com`, password: '123' };
+    const userSinPlata = { nombre: 'Seco', email: `seco_${Date.now()}@atlaspay.com`, password: 'Password123' };
     await request(app).post('/api/usuarios').send(userSinPlata);
     
     const tokenSeco = (await request(app).post('/api/usuarios/login').send({
@@ -56,7 +56,7 @@ describe('Rutas de Transferencias', () => {
     })).body.token;
 
     // 2. Creamos un usuario destino para que pase la validación de existencia
-    const userDestinoValido = { nombre: 'Destinatario', email: `dest_${Date.now()}@atlaspay.com`, password: '123' };
+    const userDestinoValido = { nombre: 'Destinatario', email: `dest_${Date.now()}@atlaspay.com`, password: 'Password123' };
     const reqDestino = await request(app).post('/api/usuarios').send(userDestinoValido);
     const cvuDestinoReal = reqDestino.body.data.cuenta.cvu;
 
@@ -76,7 +76,7 @@ describe('Rutas de Transferencias', () => {
 
   it('Debería obtener el historial de transferencias del usuario', async () => {
     // 1. Creamos un usuario nuevo y obtenemos su token
-    const userHistorial = { nombre: 'Lector Historial', email: `historial_${Date.now()}@atlaspay.com`, password: '123' };
+    const userHistorial = { nombre: 'Lector Historial', email: `historial_${Date.now()}@atlaspay.com`, password: 'Password123' };
     await request(app).post('/api/usuarios').send(userHistorial);
     
     const token = (await request(app).post('/api/usuarios/login').send({
