@@ -8,6 +8,7 @@ import { Usuario } from '../models/Usuario';
 import { crearCuentaParaUsuario } from './cuenta.service';
 import { AppError } from '../utils/appError';
 import { env } from '../config/env';
+import { normalizeEmail } from '../utils/email';
 
 const googleClient = new OAuth2Client();
 
@@ -48,10 +49,14 @@ export const autenticarUsuarioGoogle = async (accessToken: string) => {
     throw new Error('Cuenta de Google no válida');
   }
 
-  const email = profile.email;
+  const email = profile.email.trim();
+  const normalizedEmail = normalizeEmail(email);
   const nombre = profile.name || email.split('@')[0];
 
   let usuario = await Usuario.findOne({ where: { email } });
+  if (!usuario && normalizedEmail !== email) {
+    usuario = await Usuario.findOne({ where: { email: normalizedEmail } });
+  }
 
   // An account created with a password has an unverified email: anyone could
   // have registered it. Signing a Google user into it would hand them an
@@ -73,7 +78,7 @@ export const autenticarUsuarioGoogle = async (accessToken: string) => {
         const nuevo = await Usuario.create(
           {
             nombre,
-            email,
+            email: normalizedEmail,
             password_hash: passwordTemporal,
             email_verificado: true,
           },
@@ -87,7 +92,7 @@ export const autenticarUsuarioGoogle = async (accessToken: string) => {
     } catch (error) {
       // Two first logins at once: the other request already created the user.
       if (error instanceof UniqueConstraintError && 'email' in error.fields) {
-        usuario = await Usuario.findOne({ where: { email } });
+        usuario = await Usuario.findOne({ where: { email: normalizedEmail } });
       }
 
       if (!usuario) {
