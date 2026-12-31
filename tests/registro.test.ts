@@ -16,11 +16,15 @@ vi.mock('bcrypt', () => ({
 }));
 
 import { UniqueConstraintError } from 'sequelize';
+import bcrypt from 'bcrypt';
 import { sequelize } from '../src/db';
 import { Cuenta } from '../src/models/Cuenta';
 import { Usuario } from '../src/models/Usuario';
 import { crearCuentaParaUsuario } from '../src/services/cuenta.service';
-import { registrarNuevoUsuario } from '../src/services/usuario.service';
+import {
+  autenticarUsuario,
+  registrarNuevoUsuario,
+} from '../src/services/usuario.service';
 
 const uniqueError = (field: string) =>
   new UniqueConstraintError({ message: 'unique', fields: { [field]: 'x' } });
@@ -112,5 +116,39 @@ describe('registrarNuevoUsuario', () => {
       registrarNuevoUsuario('Ana', 'ana@x.com', 'secret123'),
     ).rejects.toBeInstanceOf(UniqueConstraintError);
     expect(Cuenta.create).not.toHaveBeenCalled();
+  });
+
+  it('stores the email trimmed and lowercase', async () => {
+    await registrarNuevoUsuario('Ana', '  ANA@X.COM  ', 'secret123');
+
+    expect(Usuario.create).toHaveBeenCalledWith(
+      { nombre: 'Ana', email: 'ana@x.com', password_hash: 'hashed' },
+      { transaction: { id: 'tx' } },
+    );
+  });
+});
+
+describe('autenticarUsuario', () => {
+  it('finds a normalized account when the login email uses uppercase', async () => {
+    const usuario = {
+      id: 'u1',
+      email: 'ana@x.com',
+      password_hash: 'hashed',
+      role: 'user',
+    };
+    vi.mocked(Usuario.findOne)
+      .mockResolvedValueOnce(null as never)
+      .mockResolvedValueOnce(usuario as never);
+    vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+
+    const result = await autenticarUsuario(' ANA@X.COM ', 'secret123');
+
+    expect(Usuario.findOne).toHaveBeenNthCalledWith(1, {
+      where: { email: 'ANA@X.COM' },
+    });
+    expect(Usuario.findOne).toHaveBeenNthCalledWith(2, {
+      where: { email: 'ana@x.com' },
+    });
+    expect(result.usuario).toBe(usuario);
   });
 });

@@ -70,6 +70,35 @@ describe('autenticarUsuarioGoogle', () => {
     expect(token).toEqual(expect.any(String));
   });
 
+  it('stores a Google email in lowercase', async () => {
+    stubGoogle({ ...profile, email: 'Ana@Gmail.com' });
+
+    await autenticarUsuarioGoogle('access');
+
+    expect(Usuario.create).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'ana@gmail.com' }),
+      { transaction: { id: 'tx' } },
+    );
+  });
+
+  it('finds an existing Google account despite email casing differences', async () => {
+    const existing = {
+      id: 'u9',
+      email: 'ana@gmail.com',
+      email_verificado: true,
+    };
+    stubGoogle({ ...profile, email: 'Ana@Gmail.com' });
+    vi.mocked(Usuario.findOne)
+      .mockResolvedValueOnce(null as never)
+      .mockResolvedValueOnce(existing as never);
+
+    const { usuario } = await autenticarUsuarioGoogle('access');
+
+    expect(usuario.id).toBe('u9');
+    expect(Usuario.create).not.toHaveBeenCalled();
+    expect(crearCuentaParaUsuario).not.toHaveBeenCalled();
+  });
+
   it('signs in an existing user whose email is verified', async () => {
     stubGoogle();
     vi.mocked(Usuario.findOne).mockResolvedValue({

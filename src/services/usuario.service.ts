@@ -4,6 +4,7 @@ import { Usuario } from '../models/Usuario';
 import { crearCuentaParaUsuario } from './cuenta.service';
 import { env } from '../config/env';
 import { sequelize } from '../db';
+import { normalizeEmail } from '../utils/email';
 
 // Registra un usuario con email y contraseña.
 // User and account are created atomically: either both exist or neither does.
@@ -14,10 +15,11 @@ export const registrarNuevoUsuario = async (
 ) => {
   // Hash outside the transaction so the connection is not held during bcrypt.
   const hashedPassword = await bcrypt.hash(password, 10);
+  const normalizedEmail = normalizeEmail(email);
 
   return sequelize.transaction(async (t) => {
     const nuevoUsuario = await Usuario.create(
-      { nombre, email, password_hash: hashedPassword },
+      { nombre, email: normalizedEmail, password_hash: hashedPassword },
       { transaction: t },
     );
 
@@ -29,7 +31,13 @@ export const registrarNuevoUsuario = async (
 
 // Autentica un usuario con email y contraseña.
 export const autenticarUsuario = async (email: string, password: string) => {
-  const usuario = await Usuario.findOne({ where: { email } });
+  const originalEmail = email.trim();
+  const normalizedEmail = normalizeEmail(originalEmail);
+  let usuario = await Usuario.findOne({ where: { email: originalEmail } });
+
+  if (!usuario && normalizedEmail !== originalEmail) {
+    usuario = await Usuario.findOne({ where: { email: normalizedEmail } });
+  }
 
   if (!usuario) {
     throw new Error('Credenciales invalidas');
